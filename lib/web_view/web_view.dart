@@ -151,10 +151,6 @@ class BottleNoteWebViewState extends State<BottleNoteWebView>
   bool _isOffline = false;
   bool _initialLoadCompleted = false;
 
-  // Lifecycle
-  DateTime? _backgroundTime;
-  static const Duration _refreshThreshold = Duration(minutes: 5);
-
   @override
   void initState() {
     super.initState();
@@ -203,17 +199,9 @@ class BottleNoteWebViewState extends State<BottleNoteWebView>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
 
-    switch (state) {
-      case AppLifecycleState.paused:
-        _backgroundTime = DateTime.now();
-        break;
-      case AppLifecycleState.resumed:
-        _handleAppResumed();
-        _refreshSystemUiAfterConfigurationChange();
-        unawaited(_sendSafeAreaToWeb());
-        break;
-      default:
-        break;
+    if (state == AppLifecycleState.resumed) {
+      _refreshSystemUiAfterConfigurationChange();
+      unawaited(_sendSafeAreaToWeb());
     }
   }
 
@@ -277,18 +265,6 @@ class BottleNoteWebViewState extends State<BottleNoteWebView>
       if (!mounted) return;
       _applySystemUiOverlayStyle(isDark: _effectiveDarkMode);
     });
-  }
-
-  void _handleAppResumed() {
-    if (_backgroundTime != null && _initialLoadCompleted && _isWebViewCreated) {
-      final duration = DateTime.now().difference(_backgroundTime!);
-      if (duration > _refreshThreshold) {
-        logger.d(
-            'Long background duration: ${duration.inSeconds}s. Reloading WebView.');
-        _webviewController.reload();
-      }
-      _backgroundTime = null;
-    }
   }
 
   void _setupPullToRefresh() {
@@ -452,6 +428,16 @@ class BottleNoteWebViewState extends State<BottleNoteWebView>
             logger.w(
               '[HTTP Error] url=${request.url} status=${errorResponse.statusCode} description=${errorResponse.reasonPhrase}',
             );
+          },
+          onWebContentProcessDidTerminate: (controller) {
+            // iOS may kill the web content process while the app is in the
+            // background. Reload the last visited page instead of the home URL.
+            logger.w('[WebView] Web content process terminated. url=$_url');
+            if (_url.isEmpty) {
+              controller.reload();
+              return;
+            }
+            controller.loadUrl(urlRequest: URLRequest(url: WebUri(_url)));
           },
           onReceivedError: (controller, request, error) {
             logger.e('WebView error: ${error.description}');
