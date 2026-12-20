@@ -151,9 +151,9 @@ class BottleNoteWebViewState extends State<BottleNoteWebView>
   bool _isOffline = false;
   bool _initialLoadCompleted = false;
 
-  // Lifecycle
-  DateTime? _backgroundTime;
-  static const Duration _refreshThreshold = Duration(minutes: 5);
+  // Android에서 렌더러 프로세스가 죽으면 같은 WebView를 다시 쓸 수 없어 새로 만든다.
+  int _webViewGeneration = 0;
+  String? _urlToRestoreAfterRendererGone;
 
   @override
   void initState() {
@@ -204,11 +204,7 @@ class BottleNoteWebViewState extends State<BottleNoteWebView>
     super.didChangeAppLifecycleState(state);
 
     switch (state) {
-      case AppLifecycleState.paused:
-        _backgroundTime = DateTime.now();
-        break;
       case AppLifecycleState.resumed:
-        _handleAppResumed();
         _refreshSystemUiAfterConfigurationChange();
         unawaited(_sendSafeAreaToWeb());
         break;
@@ -279,16 +275,16 @@ class BottleNoteWebViewState extends State<BottleNoteWebView>
     });
   }
 
-  void _handleAppResumed() {
-    if (_backgroundTime != null && _initialLoadCompleted && _isWebViewCreated) {
-      final duration = DateTime.now().difference(_backgroundTime!);
-      if (duration > _refreshThreshold) {
-        logger.d(
-            'Long background duration: ${duration.inSeconds}s. Reloading WebView.');
-        _webviewController.reload();
-      }
-      _backgroundTime = null;
-    }
+  void _recreateWebViewAfterRendererGone(RenderProcessGoneDetail detail) {
+    logger.w('WebView 렌더러 종료(didCrash=${detail.didCrash}). WebView를 다시 만든다.');
+    if (!mounted) return;
+    setState(() {
+      _isWebViewCreated = false;
+      _urlToRestoreAfterRendererGone = _url.isEmpty ? null : _url;
+      _webViewGeneration++;
+      // 이전 InAppWebView가 dispose될 때 연결된 PullToRefreshController도 함께 dispose된다.
+      _setupPullToRefresh();
+    });
   }
 
   void _setupPullToRefresh() {
@@ -381,8 +377,13 @@ class BottleNoteWebViewState extends State<BottleNoteWebView>
     final content = Stack(
       children: [
         InAppWebView(
+          key: ValueKey(_webViewGeneration),
           initialUrlRequest: URLRequest(
-            url: WebUri(widget.initialUrl ?? Env.webViewUrl),
+            url: WebUri(
+              _urlToRestoreAfterRendererGone ??
+                  widget.initialUrl ??
+                  Env.webViewUrl,
+            ),
           ),
           initialSettings: InAppWebViewSettings(
             javaScriptEnabled: true,
@@ -427,6 +428,13 @@ class BottleNoteWebViewState extends State<BottleNoteWebView>
             });
           },
           onLoadStart: (controller, url) {},
+          // 백그라운드에서 iOS가 웹 콘텐츠 프로세스를 회수하면 빈 화면이 되므로 보던 페이지를 다시 연다.
+          onWebContentProcessDidTerminate: (controller) {
+            logger.w('WebView 콘텐츠 프로세스 종료. 다시 로드한다.');
+            controller.reload();
+          },
+          onRenderProcessGone: (controller, detail) =>
+              _recreateWebViewAfterRendererGone(detail),
           onLoadStop: (controller, url) async {
             _pullToRefreshController.endRefreshing();
             _initialLoadCompleted = true;
