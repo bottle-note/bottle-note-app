@@ -1,4 +1,7 @@
+import 'package:app/label_scan/auto_capture.dart';
+import 'package:app/label_scan/label_text_detector.dart';
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
 import 'package:permission_handler/permission_handler.dart';
@@ -11,6 +14,14 @@ abstract interface class LabelScanDevice {
   Future<void> openCamera();
   Future<void> closeCamera();
   Widget buildPreview();
+
+  /// 자동 인식을 쓸 수 없으면 false를 돌려준다. 시작한 뒤 인식이 실패하면
+  /// [onUnavailable]을 부르며, 여러 번 부를 수 있다.
+  Future<bool> startLabelDetection({
+    required ScanLinesCallback onLines,
+    required VoidCallback onUnavailable,
+  });
+  Future<void> stopLabelDetection();
   Future<void> setTorch(bool on);
   Future<XFile> takePhoto();
   Future<XFile?> pickFromAlbum();
@@ -21,6 +32,8 @@ class NativeLabelScanDevice implements LabelScanDevice {
   static const int _albumPhotoQuality = 85;
 
   CameraController? _controller;
+  LabelTextDetector? _detector;
+  Size _viewport = Size.zero;
 
   @override
   Future<bool> requestCameraPermission() async =>
@@ -48,6 +61,10 @@ class NativeLabelScanDevice implements LabelScanDevice {
       // 1080p 사진은 라벨 글자를 읽을 수 있으면서 4 MiB를 넘지 않는다.
       ResolutionPreset.veryHigh,
       enableAudio: false,
+      // ML Kit이 플랫폼별로 받는 프레임 형식이다. 촬영한 사진 형식과는 무관하다.
+      imageFormatGroup: defaultTargetPlatform == TargetPlatform.android
+          ? ImageFormatGroup.nv21
+          : ImageFormatGroup.bgra8888,
     );
     try {
       await controller.initialize();
@@ -65,9 +82,68 @@ class NativeLabelScanDevice implements LabelScanDevice {
 
   @override
   Future<void> closeCamera() async {
+    try {
+      await stopLabelDetection();
+    } catch (_) {
+      // 스트림을 멈추지 못해도 카메라는 반드시 해제한다.
+    }
     final controller = _controller;
     _controller = null;
     await controller?.dispose();
+  }
+
+  @override
+  Future<bool> startLabelDetection({
+    required ScanLinesCallback onLines,
+    required VoidCallback onUnavailable,
+  }) async {
+    final controller = _controller;
+    // 전면 카메라는 미리보기가 좌우로 뒤집혀 가이드 좌표와 맞지 않는다.
+    if (controller == null ||
+        controller.description.lensDirection != CameraLensDirection.back ||
+        !LabelTextDetector.isSupportedPlatform) {
+      return false;
+    }
+    final detector = LabelTextDetector(
+      sensorOrientation: controller.description.sensorOrientation,
+      onLines: onLines,
+      onUnavailable: onUnavailable,
+    );
+    _detector = detector;
+    try {
+      await controller.startImageStream((image) {
+        if (_detector != detector) return;
+        if (image.planes.length != 1) {
+          onUnavailable();
+          return;
+        }
+        final plane = image.planes.single;
+        detector.addFrame(
+          (
+            bytes: plane.bytes,
+            width: image.width,
+            height: image.height,
+            bytesPerRow: plane.bytesPerRow,
+          ),
+          deviceOrientation: controller.value.deviceOrientation,
+          viewport: _viewport,
+        );
+      });
+      return true;
+    } catch (_) {
+      await stopLabelDetection();
+      return false;
+    }
+  }
+
+  @override
+  Future<void> stopLabelDetection() async {
+    _detector?.close();
+    _detector = null;
+    final controller = _controller;
+    if (controller != null && controller.value.isStreamingImages) {
+      await controller.stopImageStream();
+    }
   }
 
   @override
@@ -76,11 +152,12 @@ class NativeLabelScanDevice implements LabelScanDevice {
     final previewSize = controller?.value.previewSize;
     if (controller == null || previewSize == null) return const SizedBox();
 
-    return OrientationBuilder(builder: (context, orientation) {
+    return LayoutBuilder(builder: (context, constraints) {
+      _viewport = constraints.biggest;
       // previewSize는 기기 방향과 관계없이 센서의 가로 방향 기준이다.
-      final size = orientation == Orientation.portrait
-          ? previewSize.flipped
-          : previewSize;
+      final size = _viewport.width > _viewport.height
+          ? previewSize
+          : previewSize.flipped;
       return ClipRect(
         child: FittedBox(
           fit: BoxFit.cover,
