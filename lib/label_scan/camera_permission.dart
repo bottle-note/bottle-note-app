@@ -51,15 +51,11 @@ class CameraPermission extends StatelessWidget {
                               size: 36, color: accent)),
                       const SizedBox(height: 24),
                       Text('카메라 권한이 필요해요',
+                          softWrap: false,
                           style: TextStyle(
                               color: foreground,
                               fontSize: 21,
                               fontWeight: FontWeight.bold),
-                          textAlign: TextAlign.center),
-                      const SizedBox(height: 10),
-                      Text('설정에서 카메라를 허용하거나\n앨범에서 사진을 선택해 주세요.',
-                          style: TextStyle(
-                              color: foreground, fontSize: 15, height: 1.5),
                           textAlign: TextAlign.center),
                     ])))),
         Padding(
