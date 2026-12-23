@@ -29,6 +29,7 @@ dependencies:
   shared_preferences: ^2.5.2
   share_plus: ^10.1.4
   vibration: ^2.0.0
+  google_mlkit_text_recognition: 0.16.0
 
 dev_dependencies:
   flutter_test:

@@ -3,6 +3,10 @@ import 'dart:ui' show Rect, Offset;
 /// One OCR line, normalized to the guide rectangle after rotation.
 typedef ScanLine = ({String text, Rect bounds});
 
+/// elapsed is when the frame arrived, not when recognition finished.
+typedef ScanLinesCallback = void Function(
+    List<ScanLine> lines, Duration elapsed);
+
 /// The camera controller supplies frames at this interval. No ML SDK types cross
 /// this boundary. Manual capture is independent of the detector.
 class AutoCapture {
