@@ -184,7 +184,7 @@ void main() {
   });
 
   group('자동 촬영', () {
-    const automaticHint = '앞면 라벨을 맞추면 자동으로 찍혀요';
+    const automaticHint = '라벨을 맞추면 자동으로 찍혀요';
     const manualHint = '앞면 라벨을 맞춰 주세요';
     late _FakeDevice device;
 
