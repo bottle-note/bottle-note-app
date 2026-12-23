@@ -29,6 +29,7 @@ class BridgeSetupScript {
       _setupChannel('album');
       _setupChannel('albumMultiple');
       _setupChannel('camera');
+      _setupChannel('scanLabel');
       _setupChannel('kakaoLogin');
       _setupChannel('appleLogin');
       _setupChannel('haptic');
