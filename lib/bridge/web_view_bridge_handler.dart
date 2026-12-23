@@ -4,6 +4,7 @@ import 'package:app/bridge/bridge_setup_script.dart';
 import 'package:app/bridge/handlers/bridge_handler_base.dart';
 import 'package:app/bridge/handlers/auth_bridge_handler.dart';
 import 'package:app/bridge/handlers/device_bridge_handler.dart';
+import 'package:app/bridge/handlers/label_scan_bridge_handler.dart';
 import 'package:app/bridge/handlers/media_bridge_handler.dart';
 import 'package:app/bridge/handlers/share_bridge_handler.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:logger/logger.dart';
 class WebViewBridgeHandler extends BridgeHandlerBase
     with
         MediaBridgeHandler,
+        LabelScanBridgeHandler,
         AuthBridgeHandler,
         ShareBridgeHandler,
         DeviceBridgeHandler {
@@ -119,6 +121,8 @@ class WebViewBridgeHandler extends BridgeHandlerBase
         'AppBridge.albumMultiple', (_) => pickMultipleImgsFromAlbum());
 
     _registerChannel('AppBridge.camera', (_) => pickImgFromCamera());
+
+    _registerChannel('AppBridge.scanLabel', (args) => scanLabel(args));
 
     _registerChannel('AppBridge.kakaoLogin', (_) => handleKakaoLogin());
 
