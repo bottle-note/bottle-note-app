@@ -50,11 +50,25 @@ void main() {
     }
   });
 
+  test('Android 밝기 평면의 행 여백은 빼고 마지막 행 뒤의 여백은 읽지 않는다', () {
+    final bytes = Uint8List.fromList([1, 2, 99, 99, 3, 4]);
+    expect(grayscaleNv21((bytes: bytes, width: 2, height: 2, bytesPerRow: 4)),
+        [1, 2, 3, 4, 128, 128]);
+    expect(bytes, [1, 2, 99, 99, 3, 4]);
+  });
+
+  test('잘린 밝기 평면은 변환하지 않는다', () {
+    expect(
+        () => grayscaleNv21(
+            (bytes: Uint8List(3), width: 2, height: 2, bytesPerRow: 2)),
+        throwsFormatException);
+  });
+
   group('프레임 인식', () {
     const channel = MethodChannel('google_mlkit_text_recognizer');
     const emptyResult = {'text': '', 'blocks': <Object>[]};
     final LabelFrame frame = (
-      bytes: Uint8List(160 * 90 * 3 ~/ 2),
+      bytes: Uint8List(160 * 90),
       width: 160,
       height: 90,
       bytesPerRow: 160,

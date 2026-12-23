@@ -61,9 +61,9 @@ class NativeLabelScanDevice implements LabelScanDevice {
       // 1080p 사진은 라벨 글자를 읽을 수 있으면서 4 MiB를 넘지 않는다.
       ResolutionPreset.veryHigh,
       enableAudio: false,
-      // ML Kit이 플랫폼별로 받는 프레임 형식이다. 촬영한 사진 형식과는 무관하다.
+      // CameraX의 NV21 변환은 일부 기기에서 UV 버퍼 범위를 벗어난다.
       imageFormatGroup: defaultTargetPlatform == TargetPlatform.android
-          ? ImageFormatGroup.nv21
+          ? ImageFormatGroup.yuv420
           : ImageFormatGroup.bgra8888,
     );
     try {
@@ -113,11 +113,14 @@ class NativeLabelScanDevice implements LabelScanDevice {
     try {
       await controller.startImageStream((image) {
         if (_detector != detector) return;
-        if (image.planes.length != 1) {
+        final android = defaultTargetPlatform == TargetPlatform.android;
+        if (image.planes.isEmpty ||
+            (android && image.planes.first.bytesPerPixel != 1) ||
+            (!android && image.planes.length != 1)) {
           onUnavailable();
           return;
         }
-        final plane = image.planes.single;
+        final plane = image.planes.first;
         detector.addFrame(
           (
             bytes: plane.bytes,

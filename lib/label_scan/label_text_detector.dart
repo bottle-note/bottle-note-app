@@ -8,13 +8,38 @@ import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter/widgets.dart' show Rect, Size;
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
-/// Android는 NV21, iOS는 BGRA8888인 단일 평면 프레임.
+/// Android는 YUV420의 밝기 평면, iOS는 BGRA8888 평면.
 typedef LabelFrame = ({
   Uint8List bytes,
   int width,
   int height,
   int bytesPerRow
 });
+
+/// 문자 인식용 프레임만 흑백 NV21로 만든다. 촬영한 사진에는 적용하지 않는다.
+Uint8List grayscaleNv21(LabelFrame frame) {
+  final (:bytes, :width, :height, :bytesPerRow) = frame;
+  if (width <= 0 ||
+      height <= 0 ||
+      width.isOdd ||
+      height.isOdd ||
+      bytesPerRow < width ||
+      bytes.length < bytesPerRow * (height - 1) + width) {
+    throw const FormatException('Invalid Y plane');
+  }
+  final pixels = width * height;
+  final output = Uint8List(pixels + pixels ~/ 2);
+  if (bytesPerRow == width) {
+    output.setRange(0, pixels, bytes);
+  } else {
+    for (var row = 0; row < height; row++) {
+      output.setRange(row * width, (row + 1) * width, bytes, row * bytesPerRow);
+    }
+  }
+  // U와 V의 중간값은 무채색이다.
+  output.fillRange(pixels, output.length, 128);
+  return output;
+}
 
 const _deviceRotationDegrees = {
   DeviceOrientation.portraitUp: 0,
@@ -137,10 +162,7 @@ class LabelTextDetector {
     Size viewport,
   ) async {
     final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    final minimumBytes = isAndroid
-        ? frame.width * frame.height * 3 ~/ 2
-        : frame.bytesPerRow * frame.height;
-    if (frame.bytes.length < minimumBytes) {
+    if (!isAndroid && frame.bytes.length < frame.bytesPerRow * frame.height) {
       throw const FormatException('Unexpected camera frame format');
     }
 
@@ -158,13 +180,13 @@ class LabelTextDetector {
 
     final result = await _recognizer
         .processImage(InputImage.fromBytes(
-          bytes: frame.bytes,
+          bytes: isAndroid ? grayscaleNv21(frame) : frame.bytes,
           metadata: InputImageMetadata(
             size: frameSize,
             rotation: InputImageRotationValue.fromRawValue(rotation)!,
             format:
                 isAndroid ? InputImageFormat.nv21 : InputImageFormat.bgra8888,
-            bytesPerRow: frame.bytesPerRow,
+            bytesPerRow: isAndroid ? frame.width : frame.bytesPerRow,
           ),
         ))
         .timeout(_recognitionTimeout);
