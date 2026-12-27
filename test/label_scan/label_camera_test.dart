@@ -33,6 +33,31 @@ void main() {
           isFalse);
     }
   });
+  testWidgets('320px에서 촬영 안내는 한 줄이고 마지막 한 장만 알린다', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Widget screen(int remaining) => MaterialApp(
+        home: LabelCamera(
+            preview: const SizedBox(),
+            remaining: remaining,
+            onClose: () {},
+            onAlbum: () {},
+            onCapture: () {},
+            onToggleTorch: () {}));
+    await tester.pumpWidget(screen(3));
+    expect(find.text('라벨 스캔'), findsOneWidget);
+    expect(find.byType(Text), findsNWidgets(3));
+    final hint = find.text('라벨을 맞추면 자동으로 찍혀요');
+    expect(tester.widget<Text>(hint).softWrap, isFalse);
+    expect(tester.getSize(hint).height, lessThan(30));
+    await tester.pumpWidget(screen(1));
+    expect(find.text('오늘 1장 남았어요'), findsOneWidget);
+    expect(find.text('라벨 스캔'), findsNothing);
+    await tester.pumpWidget(screen(0));
+    expect(find.text('오늘 1장 남았어요'), findsNothing);
+    expect(find.bySemanticsLabel('직접 촬영'), findsNothing);
+  });
+
   testWidgets('직접 촬영과 앨범을 제공하고 포착한 뒤에는 중복 입력을 막는다', (tester) async {
     var taps = 0;
     Widget screen(bool captured) => MaterialApp(
@@ -71,6 +96,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: CameraPermission(
             onSettings: () {}, onClose: () {}, onAlbum: () => album = true)));
+    expect(find.text('카메라 권한이 필요해요'), findsOneWidget);
+    expect(find.text('설정 열기'), findsOneWidget);
     await tester.tap(find.text('앨범에서 선택'));
     expect(album, isTrue);
   });

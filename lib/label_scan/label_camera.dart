@@ -38,7 +38,7 @@ class LabelCamera extends StatelessWidget {
         : remaining <= 0
             ? '오늘 남은 횟수가 없어요'
             : automatic
-                ? '앞면 라벨을 맞추면 자동으로 찍혀요'
+                ? '라벨을 맞추면 자동으로 찍혀요'
                 : '앞면 라벨을 맞춰 주세요';
     return Material(
         color: const Color(0xff100e0c),
@@ -59,7 +59,11 @@ class LabelCamera extends StatelessWidget {
                               color: Colors.white,
                               icon: const Icon(Icons.close)),
                           Expanded(
-                              child: Text('라벨 스캔  ·  $remaining장 남음',
+                              child: Text(
+                                  canCapture && remaining == 1
+                                      ? '오늘 1장 남았어요'
+                                      : '라벨 스캔',
+                                  softWrap: false,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                       color: Colors.white,
@@ -79,21 +83,13 @@ class LabelCamera extends StatelessWidget {
                 left: 12,
                 right: 12,
                 top: guide.bottom + 16,
-                child: Column(children: [
-                  Text(hint,
-                      textAlign: TextAlign.center,
-                      semanticsLabel: hint,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600)),
-                  if (canCapture)
-                    const Padding(
-                        padding: EdgeInsets.only(top: 6),
-                        child: Text('촬영한 사진 한 장만 검색에 사용해요',
-                            style:
-                                TextStyle(fontSize: 13, color: Colors.white70)))
-                ])),
+                child: Text(hint,
+                    softWrap: false,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600))),
             if (canCapture)
               Align(
                   alignment: Alignment.bottomCenter,
