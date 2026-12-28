@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:app/label_scan/auto_capture.dart';
 import 'package:app/label_scan/label_scan_contract.dart';
 import 'package:app/label_scan/label_scan_device.dart';
+import 'package:app/label_scan/label_scan_photo.dart';
 import 'package:app/label_scan/label_scan_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,7 +99,12 @@ void main() {
           onPressed: () async => results.add(
             await Navigator.of(context).push<LabelScanResult>(
               MaterialPageRoute(
-                builder: (_) => LabelScanScreen(device: device, remaining: 3),
+                builder: (_) => LabelScanScreen(
+                  device: device,
+                  remaining: 3,
+                  readPhoto: (photo) async =>
+                      encodeLabelPhoto(await photo.readAsBytes()),
+                ),
               ),
             ),
           ),
