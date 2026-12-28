@@ -28,9 +28,6 @@ abstract interface class LabelScanDevice {
 }
 
 class NativeLabelScanDevice implements LabelScanDevice {
-  static const double _maxAlbumPhotoEdge = 2400;
-  static const int _albumPhotoQuality = 85;
-
   CameraController? _controller;
   LabelTextDetector? _detector;
   Size _viewport = Size.zero;
@@ -184,9 +181,6 @@ class NativeLabelScanDevice implements LabelScanDevice {
   @override
   Future<XFile?> pickFromAlbum() => ImagePicker().pickImage(
         source: ImageSource.gallery,
-        maxWidth: _maxAlbumPhotoEdge,
-        maxHeight: _maxAlbumPhotoEdge,
-        imageQuality: _albumPhotoQuality,
         // 사진 정보를 요구하지 않으면 iOS에서 보관함 전체 권한 없이 고를 수 있다.
         requestFullMetadata: false,
       );

@@ -16,10 +16,12 @@ class LabelScanScreen extends StatefulWidget {
     super.key,
     required this.device,
     required this.remaining,
+    this.readPhoto = readLabelPhoto,
   });
 
   final LabelScanDevice device;
   final int remaining;
+  final Future<LabelScanResult> Function(XFile) readPhoto;
 
   @override
   State<LabelScanScreen> createState() => _LabelScanScreenState();
@@ -191,7 +193,9 @@ class _LabelScanScreenState extends State<LabelScanScreen>
 
   Future<void> _finishWithPhoto(XFile photo) async {
     if (mounted) setState(() => _photoTaken = true);
-    _finish(await readLabelPhoto(photo));
+    // 촬영 중 화면을 닫아도 임시 파일을 정리한다.
+    final readPhoto = mounted ? widget.readPhoto : readLabelPhoto;
+    _finish(await readPhoto(photo));
   }
 
   Future<void> _capture({bool automatic = false}) async {
